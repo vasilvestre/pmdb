@@ -4,7 +4,8 @@ import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { InputError, datacenterFor, normalizeHostname } from './yabs.mjs';
 import { inferQuickSync } from './submission.mjs';
-import { nodeFilePath, initializeNodeFile, prepareNodeDirectory, writeNodeSubmission, readNodePage, readLatestPerf } from './node-store.mjs';
+import { nodeFilePath, initializeNodeFile, prepareNodeDirectory, writeNodeSubmission, readNodePage, readLatestPerf, readRunsSince } from './node-store.mjs';
+import { summarize, windowStart } from '../src/benchmark-summary.mjs';
 
 export function openDatabase(filename, { nodesPath } = {}) {
   if (filename !== ':memory:') mkdirSync(dirname(filename), { recursive: true, mode: 0o700 });
@@ -94,6 +95,10 @@ export function openDatabase(filename, { nodesPath } = {}) {
   } catch (error) { db.exec('ROLLBACK'); db.close(); throw error; }
   return {
     list() { return select.all().map(publicRecord); },
+    benchmarks(now = new Date()) {
+      const since = windowStart(now);
+      return select.all().map(row => ({ serverName: row.server_name, ...summarize(readRunsSince(nodeFilePath(nodeDirectory, row.server_name), since)) }));
+    },
     racks() { return select.all().map(row => ({ serverName: row.server_name, ...readLatestPerf(nodeFilePath(nodeDirectory, row.server_name)) })); },
     find(name) { const row = find.get(name); return row ? publicRecord(row) : null; },
     nodeDetails(name, pagination) {
