@@ -15,3 +15,7 @@
 .metric-picker select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
 .bench-table td.num { text-align: right; font-variant-numeric: tabular-nums; background: linear-gradient(90deg, rgba(127, 212, 154, .22) var(--share, 0%), transparent var(--share, 0%)); }
 .bench-table th:not(:first-child) { text-align: right; }
+.only-selected { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
+.bench-table tr.followed { background: rgba(127, 212, 154, .08); }
+.bench-table td input[type="checkbox"] { width: 16px; height: 16px; accent-color: #7fd49a; }
+.copy-status { color: var(--muted); font-size: 12px; }

@@ -10,6 +10,14 @@ function datacenterLabel(datacenter, hostname) {
   const location = /^[l\d]/i.test(prefix) ? 'Lauttasaari' : /^k/i.test(prefix) ? 'Kerava' : '';
   return location ? `${label} (${location})` : label;
 }
+// Back to the benchmarks view the visitor came from (selection, filters, sort), else the plain page.
+function benchmarksUrl() {
+  try {
+    const from = new URL(document.referrer);
+    if (from.origin === window.location.origin && /^\/yabs\/?$/.test(from.pathname)) return from.pathname + from.search;
+  } catch { /* no referrer */ }
+  return '/yabs';
+}
 function friendlyName(hostname) {
   return hostname.match(/^[^-]+-(?:\d+-)*\d+([a-z][a-z0-9-]*)(?:\..+)?$/i)?.[1] || hostname.split('.')[0] || 'Node';
 }
@@ -101,7 +109,7 @@ function nextHistoryOffset(page) {
 
 export default function NodePage({ hostname }) {
   const from = new URLSearchParams(window.location.search).get('from');
-  const back = { racks: ['/racks', '← Back to racks'], yabs: ['/yabs', '← Back to benchmarks'] }[from] || ['/', '← Back to all nodes'];
+  const back = { racks: ['/racks', '← Back to racks'], yabs: [benchmarksUrl(), '← Back to benchmarks'] }[from] || ['/', '← Back to all nodes'];
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
