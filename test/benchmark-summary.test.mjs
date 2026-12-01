@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { summarize, windowStart } from '../src/benchmark-summary.mjs';
+import { summarize, windowStart, median, verdict } from '../src/benchmark-summary.mjs';
 import { createApp } from '../server/index.mjs';
 
 const disk = (mb, iops) => [{ blockSize: '4k', combined: mb, combinedIops: iops, speedUnits: 'MBps' }, { blockSize: '1m', combined: mb * 10, speedUnits: 'MBps' }];
@@ -58,4 +58,16 @@ test('/api/benchmarks averages recent runs and ignores runs older than the windo
   const page = await fetch(base + '/yabs');
   assert.equal(page.status, 200);
   assert.match(await page.text(), /Application/);
+});
+
+test('verdict compares a figure with the median, with a 10 % band for normal', () => {
+  assert.equal(median([1, 5, 3]), 3);
+  assert.equal(median([1, 3, null, 5, 7]), 4);
+  assert.equal(median([]), null);
+  assert.equal(verdict(111, 100), 'up');
+  assert.equal(verdict(110, 100), 'same');
+  assert.equal(verdict(90, 100), 'same');
+  assert.equal(verdict(89, 100), 'down');
+  assert.equal(verdict(null, 100), null);
+  assert.equal(verdict(5, null), null);
 });

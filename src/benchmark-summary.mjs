@@ -25,3 +25,20 @@ export function windowStart(now = new Date(), months = WINDOW_MONTHS) {
   start.setUTCMonth(start.getUTCMonth() - months);
   return start.toISOString();
 }
+
+// How a figure compares with the median of all nodes: "up" is better than normal,
+// "same" is within 10 % of the median, "down" is worse. No figure, no verdict.
+export const NORMAL_MARGIN = 0.1;
+
+export function median(values) {
+  const sorted = values.filter(value => value != null).sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  const middle = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+export function verdict(value, normal) {
+  if (value == null || !normal) return null;
+  const ratio = value / normal;
+  return ratio > 1 + NORMAL_MARGIN ? 'up' : ratio < 1 - NORMAL_MARGIN ? 'down' : 'same';
+}

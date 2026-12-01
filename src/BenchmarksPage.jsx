@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { flexRender, getCoreRowModel, getFilteredRowModel, getSortedRowModel, useReactTable } from '@tanstack/react-table';
 import { hallOf } from './racks.mjs';
+import { median, verdict } from './benchmark-summary.mjs';
 import { buildSearch, parseView, sortingFromParam, sortToParam } from './benchmark-url.mjs';
 
 const fixed = digits => value => value == null ? '—' : value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-const metric = (id, header, get, digits) => ({ id, header, accessorFn: row => get(row) ?? undefined, sortUndefined: 'last', sortDescFirst: true, meta: { format: fixed(digits), bar: true } });
+const metric = (id, header, get, digits) => ({ id, header, accessorFn: row => get(row) ?? undefined, sortUndefined: 'last', sortDescFirst: true, meta: { format: fixed(digits), compare: true } });
 
+const VERDICT_MARK = { up: '▲', same: '=', down: '▼' };
+const VERDICT_TITLE = { up: 'Better than normal', same: 'Normal', down: 'Worse than normal' };
 const shortName = row => row.serverName.split('.')[0];
 const columns = [
   { id: 'follow', header: 'Follow', enableSorting: false, accessorFn: () => undefined, meta: { follow: true } },
@@ -45,13 +48,14 @@ export default function BenchmarksPage() {
   const data = useMemo(() => (rows || []).filter(row => (!hall || hallOf(row.serverName) === hall) && row.serverName.toLowerCase().includes(search.trim().toLowerCase()) && (!only || selected.has(shortName(row)))), [rows, hall, search, only, selected]);
   const halls = useMemo(() => [...new Set((rows || []).map(row => hallOf(row.serverName)))].sort(), [rows]);
   const table = useReactTable({ data, columns, state: { sorting }, onSortingChange: setSorting, getRowId: shortName, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel(), getFilteredRowModel: getFilteredRowModel() });
-  const max = useMemo(() => Object.fromEntries(columns.filter(c => c.meta?.bar).map(c => [c.id, Math.max(0, ...data.map(row => c.accessorFn(row) ?? 0))])), [data]);
+  const normal = useMemo(() => Object.fromEntries(columns.filter(c => c.meta?.compare).map(c => [c.id, median((rows || []).map(row => c.accessorFn(row)))])), [rows]);
   const total = (rows || []).reduce((sum, row) => sum + row.runs, 0);
   return <div className="app">
     <header className="topbar"><a className="brand" href="/"><span className="brand-mark" aria-hidden="true">▦</span>pmdb<span className="brand-dot">.</span>fyi</a><nav className="topnav"><a href="/">Servers</a><a href="/racks">Racks</a><a href="/yabs" aria-current="page">Benchmarks</a></nav></header>
     <main>
       <h1 className="racks-title">YABS benchmarks</h1>
-      <p className="racks-note">Averages over the last 6 months of submitted runs{rows ? `: ${total} run(s) on ${rows.length} node(s)` : ''}. Disk figures are fio mixed read/write throughput (IOPS for 4k); network figures are each run's best iperf3 location. Tick Follow on your nodes, then show only those: the address bar keeps the selection, filters and sort, so you can bookmark it.</p>
+      <p className="racks-note">These benchmarks are averages over the last 6 months of <a href="https://github.com/masonr/yet-another-bench-script">YABS</a> runs{rows ? ` (${total} run(s) on ${rows.length} node(s))` : ''}. The disk figures show how quickly a disk is written to based on different file sizes, and the send/recv tests show how fast the node's internet connection is. Clicking the "follow" checkmark on the nodes you're interested in will only show those nodes, and if you bookmark this page, your selection will remain.</p>
+      <p className="bench-legend"><span className="v-up">▲</span> better than normal <span className="v-same">=</span> normal <span className="v-down">▼</span> worse than normal. Normal is the median of all nodes, give or take 10 %.</p>
       {error && <div className="error-box" role="alert">{error}</div>}
       {!rows && !error && <p role="status">Loading benchmarks…</p>}
       {rows && <>
@@ -71,8 +75,8 @@ export default function BenchmarksPage() {
               const meta = cell.column.columnDef.meta || {}, value = cell.getValue();
               if (meta.follow) return <td key={cell.id}><input type="checkbox" aria-label={`Follow ${row.id}`} checked={selected.has(row.id)} onChange={e => setSelected(previous => { const next = new Set(previous); e.target.checked ? next.add(row.id) : next.delete(row.id); if (!next.size) setOnly(false); return next; })} /></td>;
               if (meta.node) return <td key={cell.id}><a className="server-name node-link" href={`/nodes/${encodeURIComponent(row.original.serverName)}?from=yabs`}>{value}</a></td>;
-              const share = meta.bar && value != null && max[cell.column.id] ? Math.round(value / max[cell.column.id] * 100) : 0;
-              return <td key={cell.id} className="num" style={meta.bar ? { '--share': `${share}%` } : undefined}>{meta.format(value)}</td>;
+              const v = meta.compare ? verdict(value, normal[cell.column.id]) : null;
+              return <td key={cell.id} className="num">{meta.format(value)}{v && <span className={`verdict v-${v}`} title={VERDICT_TITLE[v]} role="img" aria-label={VERDICT_TITLE[v]}>{VERDICT_MARK[v]}</span>}</td>;
             })}</tr>) : <tr><td colSpan={columns.length}>No matching nodes.</td></tr>}</tbody>
           </table>
         </div>
